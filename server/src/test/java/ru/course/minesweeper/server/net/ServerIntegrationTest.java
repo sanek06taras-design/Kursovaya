@@ -1,6 +1,7 @@
 package ru.course.minesweeper.server.net;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import ru.course.minesweeper.common.DifficultyType;
 import ru.course.minesweeper.common.GameStatus;
 import ru.course.minesweeper.common.dto.CellDto;
@@ -8,7 +9,6 @@ import ru.course.minesweeper.common.dto.CellVisualState;
 import ru.course.minesweeper.common.protocol.ErrorCode;
 import ru.course.minesweeper.common.protocol.Request;
 import ru.course.minesweeper.common.protocol.Response;
-import ru.course.minesweeper.common.protocol.request.ChordRequest;
 import ru.course.minesweeper.common.protocol.request.GetStateRequest;
 import ru.course.minesweeper.common.protocol.request.LoginRequest;
 import ru.course.minesweeper.common.protocol.request.LogoutRequest;
@@ -19,21 +19,14 @@ import ru.course.minesweeper.common.protocol.response.ErrorResponse;
 import ru.course.minesweeper.common.protocol.response.GameResponse;
 import ru.course.minesweeper.common.protocol.response.OkResponse;
 import ru.course.minesweeper.common.protocol.response.ProfileResponse;
-import ru.course.minesweeper.server.controller.ChordHandler;
-import ru.course.minesweeper.server.controller.GetStateHandler;
-import ru.course.minesweeper.server.controller.LoginHandler;
-import ru.course.minesweeper.server.controller.LogoutHandler;
-import ru.course.minesweeper.server.controller.NewGameHandler;
-import ru.course.minesweeper.server.controller.OpenCellHandler;
+import ru.course.minesweeper.server.ServerMain;
 import ru.course.minesweeper.server.controller.RequestDispatcher;
-import ru.course.minesweeper.server.controller.ToggleFlagHandler;
-import ru.course.minesweeper.server.mapper.GameDtoMapper;
 import ru.course.minesweeper.server.model.board.RandomMinePlacement;
 
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
-import java.util.List;
+import java.nio.file.Path;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -42,18 +35,14 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 class ServerIntegrationTest {
 
+    @TempDir
+    Path tempDir;
+
     @Test
     void fullTcpProtocolFlowAndErrorHandling() throws Exception {
-        GameDtoMapper mapper = new GameDtoMapper();
-        RequestDispatcher dispatcher = new RequestDispatcher(List.of(
-                new LoginHandler(),
-                new LogoutHandler(),
-                new NewGameHandler(mapper, () -> new RandomMinePlacement(new Random(7L))),
-                new OpenCellHandler(mapper),
-                new ToggleFlagHandler(mapper),
-                new ChordHandler(mapper),
-                new GetStateHandler(mapper)
-        ));
+        RequestDispatcher dispatcher = ServerMain.createDispatcher(
+                tempDir, () -> new RandomMinePlacement(new Random(7L))
+        );
 
         try (GameServer server = new GameServer(0, dispatcher)) {
             server.startAsync();

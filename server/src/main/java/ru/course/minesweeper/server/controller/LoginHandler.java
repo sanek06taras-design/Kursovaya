@@ -1,22 +1,28 @@
 package ru.course.minesweeper.server.controller;
 
-import ru.course.minesweeper.common.dto.PlayerStatsDto;
-import ru.course.minesweeper.common.protocol.ErrorCode;
 import ru.course.minesweeper.common.protocol.Response;
 import ru.course.minesweeper.common.protocol.request.LoginRequest;
 import ru.course.minesweeper.common.protocol.response.ProfileResponse;
-import ru.course.minesweeper.server.model.exception.GameException;
+import ru.course.minesweeper.server.model.player.PlayerProfile;
 import ru.course.minesweeper.server.net.ClientContext;
+import ru.course.minesweeper.server.storage.NicknameValidator;
+import ru.course.minesweeper.server.storage.PlayerRepository;
+import ru.course.minesweeper.server.storage.SaveGameRepository;
 
-import java.util.Map;
-import java.util.regex.Pattern;
+import java.util.Objects;
 
 /**
- * Обработчик входа игрока (на этапе 2 проверяет никнейм и возвращает профиль с нулевой статистикой).
+ * Обработчик входа игрока: валидирует ник, загружает или создаёт профиль в хранилище.
  */
 public class LoginHandler implements RequestHandler<LoginRequest> {
 
-    private static final Pattern NICKNAME_PATTERN = Pattern.compile("^[A-Za-zА-Яа-я0-9_]{3,16}$");
+    private final PlayerRepository playerRepository;
+    private final SaveGameRepository saveGameRepository;
+
+    public LoginHandler(PlayerRepository playerRepository, SaveGameRepository saveGameRepository) {
+        this.playerRepository = Objects.requireNonNull(playerRepository, "playerRepository must not be null");
+        this.saveGameRepository = Objects.requireNonNull(saveGameRepository, "saveGameRepository must not be null");
+    }
 
     @Override
     public Class<LoginRequest> requestType() {
@@ -25,15 +31,16 @@ public class LoginHandler implements RequestHandler<LoginRequest> {
 
     @Override
     public Response handle(LoginRequest req, ClientContext ctx) {
-        String nickname = req.nickname();
-        if (nickname == null || !NICKNAME_PATTERN.matcher(nickname).matches()) {
-            throw new GameException(
-                    ErrorCode.INVALID_NICKNAME,
-                    "Никнейм должен содержать 3..16 символов (буквы, цифры, _)"
-            );
-        }
+        String nickname = NicknameValidator.validate(req.nickname());
+        PlayerProfile profile = playerRepository.findByNickname(nickname)
+                .orElseGet(() -> {
+                    PlayerProfile created = new PlayerProfile(nickname);
+                    playerRepository.save(created);
+                    return created;
+                });
         ctx.clear();
-        ctx.setNickname(nickname);
-        return new ProfileResponse(new PlayerStatsDto(nickname, 0, 0, Map.of(), false));
+        ctx.setPlayerProfile(profile);
+        boolean hasSaved = saveGameRepository.exists(nickname);
+        return new ProfileResponse(profile.toDto(hasSaved));
     }
 }

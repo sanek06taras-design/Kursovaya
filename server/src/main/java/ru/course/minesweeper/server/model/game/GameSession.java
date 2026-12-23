@@ -8,6 +8,7 @@ import ru.course.minesweeper.server.model.board.Position;
 import ru.course.minesweeper.server.model.board.RandomMinePlacement;
 import ru.course.minesweeper.server.model.cell.CellState;
 import ru.course.minesweeper.server.model.difficulty.Difficulty;
+import ru.course.minesweeper.server.model.difficulty.DifficultyFactory;
 import ru.course.minesweeper.server.model.exception.GameFinishedException;
 
 import java.util.Objects;
@@ -29,6 +30,7 @@ public class GameSession {
     private int moves = 0;
     private int score = 0;
     private boolean newRecord = false;
+    private boolean loadedFromSave = false;
 
     public GameSession(Difficulty difficulty) {
         this(difficulty, new RandomMinePlacement(), null);
@@ -87,6 +89,63 @@ public class GameSession {
 
     public synchronized void setNewRecord(boolean newRecord) {
         this.newRecord = newRecord;
+    }
+
+    public synchronized boolean isLoadedFromSave() {
+        return loadedFromSave;
+    }
+
+    /**
+     * Создаёт сериализуемый снимок текущего состояния сессии.
+     *
+     * @return снимок партии
+     */
+    public synchronized GameSnapshot snapshot() {
+        return new GameSnapshot(
+                difficulty.getType(),
+                board.getRows(),
+                board.getCols(),
+                board.getTotalMines(),
+                status,
+                getElapsedMillis(),
+                moves,
+                board.isMinesPlaced(),
+                board.exportMineMask(),
+                board.exportStates()
+        );
+    }
+
+    /**
+     * Восстанавливает игровую сессию из ранее сохранённого снимка.
+     *
+     * @param snapshot снимок партии
+     * @param strategy стратегия расстановки мин
+     * @param listener слушатель завершения партии
+     * @return восстановленная игровая сессия
+     */
+    public static GameSession restore(
+            GameSnapshot snapshot,
+            MinePlacementStrategy strategy,
+            GameListener listener
+    ) {
+        Objects.requireNonNull(snapshot, "snapshot must not be null");
+        Difficulty diff = DifficultyFactory.create(
+                snapshot.getDifficultyType(),
+                snapshot.getRows(),
+                snapshot.getCols(),
+                snapshot.getTotalMines()
+        );
+        GameSession session = new GameSession(diff, strategy, listener);
+        session.restoreState(
+                snapshot.getStatus(),
+                snapshot.getElapsedMillis(),
+                snapshot.getMoves(),
+                snapshot.isMinesPlaced(),
+                snapshot.getMineMask(),
+                snapshot.getCellStates()
+        );
+        session.loadedFromSave = true;
+        return session;
     }
 
     public synchronized long getElapsedMillis() {

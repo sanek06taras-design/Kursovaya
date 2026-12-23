@@ -1,25 +1,30 @@
 package ru.course.minesweeper.server.net;
 
 import ru.course.minesweeper.server.model.game.GameSession;
+import ru.course.minesweeper.server.model.player.PlayerProfile;
 
 /**
- * Потокобезопасный контекст одного клиентского соединения (текущий игрок и активная игровая сессия).
+ * Потокобезопасный контекст клиентского соединения (профиль игрока и активная сессия).
  */
 public class ClientContext {
 
-    private String nickname;
+    private PlayerProfile playerProfile;
     private GameSession currentSession;
 
-    public synchronized String getNickname() {
-        return nickname;
+    public synchronized PlayerProfile getPlayerProfile() {
+        return playerProfile;
     }
 
-    public synchronized void setNickname(String nickname) {
-        this.nickname = nickname;
+    public synchronized void setPlayerProfile(PlayerProfile playerProfile) {
+        this.playerProfile = playerProfile;
+    }
+
+    public synchronized String getNickname() {
+        return playerProfile != null ? playerProfile.getNickname() : null;
     }
 
     public synchronized boolean isLoggedIn() {
-        return nickname != null;
+        return playerProfile != null;
     }
 
     public synchronized GameSession getCurrentSession() {
@@ -31,10 +36,10 @@ public class ClientContext {
     }
 
     /**
-     * Сбрасывает состояние авторизации и текущей игры.
+     * Очищает профиль и текущую игровую сессию соединения.
      */
     public synchronized void clear() {
-        this.nickname = null;
+        this.playerProfile = null;
         this.currentSession = null;
     }
 }
