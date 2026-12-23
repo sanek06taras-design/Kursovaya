@@ -14,6 +14,8 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import java.awt.CardLayout;
 import java.awt.Dimension;
+import java.awt.Frame;
+import java.awt.Rectangle;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.beans.PropertyChangeEvent;
@@ -47,6 +49,8 @@ public class MainFrame extends JFrame implements PropertyChangeListener {
     private final JMenuItem profileItem = new JMenuItem("Статистика игрока");
 
     private GameStatus previousGameStatus = null;
+    private int previousRows = -1;
+    private int previousCols = -1;
     private boolean pendingProfileDialog = false;
 
     public MainFrame(ClientModel model, AppController appController, boolean mockMode) {
@@ -182,6 +186,8 @@ public class MainFrame extends JFrame implements PropertyChangeListener {
     private void handleGameChange(GameDto game) {
         if (game == null) {
             previousGameStatus = null;
+            previousRows = -1;
+            previousCols = -1;
             return;
         }
         GameStatus newStatus = game.status();
@@ -189,11 +195,33 @@ public class MainFrame extends JFrame implements PropertyChangeListener {
                 && previousGameStatus != newStatus;
         previousGameStatus = newStatus;
 
-        pack();
+        boolean dimensionsChanged = game.rows() != previousRows || game.cols() != previousCols;
+        previousRows = game.rows();
+        previousCols = game.cols();
+
+        if (dimensionsChanged && !isFullscreenOrMaximized()) {
+            Dimension preferred = getPreferredSize();
+            if (getWidth() < preferred.width || getHeight() < preferred.height) {
+                pack();
+            }
+        }
 
         if (justFinished) {
             showGameFinishedDialog(game);
         }
+    }
+
+    private boolean isFullscreenOrMaximized() {
+        if ((getExtendedState() & Frame.MAXIMIZED_BOTH) != 0) {
+            return true;
+        }
+        if (getGraphicsConfiguration() != null) {
+            Rectangle screenBounds = getGraphicsConfiguration().getBounds();
+            if (getWidth() >= screenBounds.width && getHeight() >= screenBounds.height) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void showGameFinishedDialog(GameDto game) {
