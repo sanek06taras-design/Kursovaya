@@ -21,6 +21,7 @@ public class GameCompletionListenerFactory {
     private final PlayerRepository playerRepository;
     private final LeaderboardRepository leaderboardRepository;
     private final SaveGameRepository saveGameRepository;
+    private final Object completionLock = new Object();
 
     public GameCompletionListenerFactory(
             PlayerRepository playerRepository,
@@ -49,33 +50,35 @@ public class GameCompletionListenerFactory {
             return;
         }
         String nickname = current.getNickname();
-        PlayerProfile profile = playerRepository.findByNickname(nickname).orElse(current);
-        boolean won = session.getStatus() == GameStatus.WON;
-        long elapsedMillis = session.getElapsedMillis();
+        synchronized (completionLock) {
+            PlayerProfile profile = playerRepository.findByNickname(nickname).orElse(current);
+            boolean won = session.getStatus() == GameStatus.WON;
+            long elapsedMillis = session.getElapsedMillis();
 
-        boolean personalBest = profile.recordGame(session.getDifficulty(), won, elapsedMillis);
-        playerRepository.save(profile);
-        ctx.setPlayerProfile(profile);
+            boolean personalBest = profile.recordGame(session.getDifficulty(), won, elapsedMillis);
+            playerRepository.save(profile);
+            ctx.setPlayerProfile(profile);
 
-        boolean enteredTop = false;
-        if (won && session.getDifficulty().isRanked()) {
-            Leaderboard leaderboard = leaderboardRepository.load();
-            LeaderboardEntry entry = new LeaderboardEntry(
-                    nickname,
-                    session.getScore(),
-                    elapsedMillis,
-                    System.currentTimeMillis()
-            );
-            enteredTop = leaderboard.add(session.getDifficulty(), entry);
-            leaderboardRepository.save(leaderboard);
-        }
+            boolean enteredTop = false;
+            if (won && session.getDifficulty().isRanked()) {
+                Leaderboard leaderboard = leaderboardRepository.load();
+                LeaderboardEntry entry = new LeaderboardEntry(
+                        nickname,
+                        session.getScore(),
+                        elapsedMillis,
+                        System.currentTimeMillis()
+                );
+                enteredTop = leaderboard.add(session.getDifficulty(), entry);
+                leaderboardRepository.save(leaderboard);
+            }
 
-        if (won && session.getDifficulty().isRanked()) {
-            session.setNewRecord(enteredTop || personalBest);
-        }
+            if (won && session.getDifficulty().isRanked()) {
+                session.setNewRecord(enteredTop || personalBest);
+            }
 
-        if (session.isLoadedFromSave()) {
-            saveGameRepository.delete(nickname);
+            if (session.isLoadedFromSave()) {
+                saveGameRepository.delete(nickname);
+            }
         }
     }
 }
