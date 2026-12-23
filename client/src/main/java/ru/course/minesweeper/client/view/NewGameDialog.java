@@ -31,7 +31,9 @@ public class NewGameDialog extends JDialog {
 
     private final JSpinner rowsSpinner = new JSpinner(new SpinnerNumberModel(10, 5, 24, 1));
     private final JSpinner colsSpinner = new JSpinner(new SpinnerNumberModel(10, 5, 30, 1));
-    private final JSpinner minesSpinner = new JSpinner(new SpinnerNumberModel(15, 1, 711, 1));
+    private final SpinnerNumberModel minesModel = new SpinnerNumberModel(15, 1, 91, 1);
+    private final JSpinner minesSpinner = new JSpinner(minesModel);
+    private final JLabel minesLabel = new JLabel("Мины (1..91):");
 
     public NewGameDialog(JFrame owner, UserActionListener actionListener) {
         super(owner, "Новая игра", true);
@@ -78,9 +80,23 @@ public class NewGameDialog extends JDialog {
 
         gbc.gridy = 6;
         gbc.gridx = 0;
-        form.add(new JLabel("Мины (1..R*C-9):"), gbc);
+        form.add(minesLabel, gbc);
         gbc.gridx = 1;
         form.add(minesSpinner, gbc);
+
+        Runnable updateMinesLimit = () -> {
+            int r = (Integer) rowsSpinner.getValue();
+            int c = (Integer) colsSpinner.getValue();
+            int maxMines = Math.max(1, r * c - 9);
+            minesLabel.setText("Мины (1.." + maxMines + "):");
+            minesModel.setMaximum(maxMines);
+            if ((Integer) minesModel.getValue() > maxMines) {
+                minesModel.setValue(maxMines);
+            }
+        };
+        rowsSpinner.addChangeListener(e -> updateMinesLimit.run());
+        colsSpinner.addChangeListener(e -> updateMinesLimit.run());
+        updateMinesLimit.run();
 
         Runnable toggleCustom = () -> {
             boolean enabled = customBtn.isSelected();
