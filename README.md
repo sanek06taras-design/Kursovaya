@@ -53,10 +53,6 @@ minesweeper/
 ├── common/                  # Общий контракт: enum, DTO, Request/Response
 ├── server/                  # Сервер: модель, маппер, TCP-сеть, контроллеры, хранилище
 ├── client/                  # Клиент: Swing GUI (View), ClientModel, контроллеры, ServerGateway
-├── docs/
-│   ├── SPEC.md              # Техническое задание
-│   ├── DECISIONS.md         # Архитектурные решения
-│   └── REPORT_MATERIALS.md  # Материалы для пояснительной записки (PlantUML, таблицы)
 └── README.md
 ```
 
