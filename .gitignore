@@ -6,3 +6,4 @@ target/
 *.iml
 data/
 .DS_Store
+запуск/
